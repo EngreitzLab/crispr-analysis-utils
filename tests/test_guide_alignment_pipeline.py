@@ -913,3 +913,23 @@ def test_a_library_with_no_fifth_prime_base_says_nothing_either_way(setup):
         if not row["start"]:
             continue
         assert int(row["end"]) - int(row["start"]) == 20
+
+
+def test_a_match_without_a_pam_is_named_apart_from_a_guide_with_no_site(tmp_path):
+    """`no_site` holds two different things; only one targets nothing."""
+    chr1 = Contig()
+    chr1.add("TTTT")
+    chr1.add(SPACER_A)
+    # GCG is not NGG, so the match is real and the nuclease cannot act there.
+    chr1.add("GCG")
+    chr1.add("TTTT")
+    reference = write_fasta(tmp_path / "ref.fa", {"chr1": chr1.sequence})
+    guides = pd.DataFrame([("no_pam", SPACER_A), ("absent", SPACER_C)])
+
+    result = run(guides, reference, tmp_path / "out", orientation_check="off")
+
+    assert result.metadata["classes"]["no_site"] == 2
+    log = (tmp_path / "out" / "logs" / "guide_alignment.log").read_text()
+    assert "1 no_site entries do match the genome" in log
+    assert "'no_pam'" in log
+    assert "'absent'" not in log

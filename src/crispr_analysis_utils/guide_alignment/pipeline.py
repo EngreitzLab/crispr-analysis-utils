@@ -38,6 +38,7 @@ from .orientation import FORWARD, REVERSE_COMPLEMENT, VERDICTS
 from .scan import ScanResult, scan_guides
 from .summary import (
     CLASSES,
+    NO_SITE,
     GuideSummary,
     summarize,
     write_columns_yaml,
@@ -276,6 +277,8 @@ def _run(
     state["orientation"] = _ordered(
         (summary.orientation for summary in summaries), VERDICTS
     )
+    _warn_substituted_5p(library, summaries, parameters)
+    _warn_matched_without_pam(library, summaries, parameters)
     logger.info(
         "Done in %.1f s: classes %s; outputs in %s",
         time.perf_counter() - started,
@@ -288,6 +291,79 @@ def _run(
         summaries=summaries,
         scan=scan,
         metadata=state,
+    )
+
+
+def _warn_substituted_5p(
+    library: Sequence[Guide],
+    summaries: Sequence[GuideSummary],
+    parameters: dict,
+) -> None:
+    """Name the `no_site` entries whose 5' G may be written over another base.
+
+    A designer short of a G-starting protospacer either writes the G in front,
+    which `n_extra` sees, or over position 1, which leaves no cue at all: the
+    entry is the declared length and `no_site` reads like the answer. Only the
+    genome tells the two apart, so say that the question is open.
+    """
+    if parameters["tolerate_5p"]:
+        return
+    no_site = [
+        guide
+        for guide, summary in zip(library, summaries, strict=True)
+        if summary.site_class == NO_SITE
+    ]
+    candidates = [
+        guide
+        for guide in no_site
+        if not guide.extra_5p and guide.spacer.startswith("G")
+    ]
+    if not candidates:
+        return
+    aliases = ", ".join(repr(guide.alias) for guide in candidates[:5])
+    if len(candidates) > 5:
+        aliases += ", ..."
+    logger.warning(
+        "%d of %d no_site entries carry no base 5' of the spacer and start with "
+        "G, so that G may be written over the genome's own base rather than "
+        "added in front (%s). Pass --tolerate-5p 1 to search the 3'-most %d "
+        "bases and find out.",
+        len(candidates),
+        len(no_site),
+        aliases,
+        parameters["spacer_length"] - 1,
+    )
+
+
+def _warn_matched_without_pam(
+    library: Sequence[Guide],
+    summaries: Sequence[GuideSummary],
+    parameters: dict,
+) -> None:
+    """Name the `no_site` entries that are in the genome, without a PAM.
+
+    `no_site` counts PAM-bearing sites, so it holds two different things: a
+    protospacer the genome does not carry, and one it carries where the
+    nuclease cannot act. Only the first is a guide that targets nothing, and
+    the second keeps real coordinates in the table, so say which rows they are.
+    """
+    matched = [
+        guide
+        for guide, summary in zip(library, summaries, strict=True)
+        if summary.site_class == NO_SITE and summary.n_matches
+    ]
+    if not matched:
+        return
+    aliases = ", ".join(repr(guide.alias) for guide in matched[:5])
+    if len(matched) > 5:
+        aliases += ", ..."
+    logger.warning(
+        "%d no_site entries do match the genome, with no %s 3' of the match "
+        "(%s): they have coordinates in the table, and are not guides that "
+        "target nothing.",
+        len(matched),
+        parameters["pam"],
+        aliases,
     )
 
 

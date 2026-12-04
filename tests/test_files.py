@@ -133,3 +133,29 @@ def test_truthy_takes_a_nullable_missing_value():
     import pandas as pd
 
     assert _files.truthy(pd.NA) is False
+
+
+def test_a_warning_reaches_the_terminal_as_well_as_the_log(tmp_path, capsys):
+    """A warning nobody sees is not a warning, so it leaves the log file."""
+    with run_record(tmp_path, "step", "results", {}, LOGGER, "Step"):
+        LOGGER.info("quiet")
+        LOGGER.warning("the answer may be wrong")
+
+    err = capsys.readouterr().err
+    assert "WARNING: the answer may be wrong" in err
+    assert "quiet" not in err
+    log = (tmp_path / "logs" / "step.log").read_text()
+    assert "the answer may be wrong" in log
+    assert "quiet" in log
+
+
+def test_a_failure_is_not_printed_twice(tmp_path, capsys):
+    """The CLI reports a failure as "cau: error: ...", so the handler stays out."""
+    with (
+        pytest.raises(ValueError),
+        run_record(tmp_path, "step", "results", {}, LOGGER, "Step"),
+    ):
+        raise ValueError("broken")
+
+    assert "broken" not in capsys.readouterr().err
+    assert "broken" in (tmp_path / "logs" / "step.log").read_text()

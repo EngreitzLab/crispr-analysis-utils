@@ -220,13 +220,22 @@ def run_record(
     handler = logging.FileHandler(outdir / "logs" / f"{step}.log", encoding="utf-8")
     handler.setLevel(logging.INFO)
     handler.setFormatter(logging.Formatter(_LOG_FORMAT))
+    # A warning nobody sees is not a warning: the run's own log keeps every
+    # line, and the terminal gets the ones that say the answer may be wrong.
+    # Warnings alone: the CLI reports a failure itself, as "cau: error: ...".
+    terminal = logging.StreamHandler()
+    terminal.setLevel(logging.WARNING)
+    terminal.addFilter(lambda record: record.levelno == logging.WARNING)
+    terminal.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
     package = logging.getLogger(_PACKAGE)
     level, propagate = package.level, package.propagate
     if package.getEffectiveLevel() > logging.INFO:
         package.setLevel(logging.INFO)
     package.addHandler(handler)
-    # The run's log belongs in the file, not on the terminal. pyranges calls
-    # logging.basicConfig on import, which puts a handler on the root logger.
+    package.addHandler(terminal)
+    # Those two handlers are the run's whole output: pyranges calls
+    # logging.basicConfig on import, which puts a handler on the root logger,
+    # and propagating there would print the INFO lines as well.
     package.propagate = False
     try:
         yield state, record
@@ -240,9 +249,11 @@ def run_record(
         state["seconds"]["total"] = round(time.perf_counter() - started, 3)
         write_json(record, state)
         package.removeHandler(handler)
+        package.removeHandler(terminal)
         package.setLevel(level)
         package.propagate = propagate
         handler.close()
+        terminal.close()
 
 
 def _reserve(folder: Path, step: str, state: dict) -> Path:
