@@ -188,3 +188,43 @@ def test_the_run_writes_the_tolerated_base_and_records_the_setting(reference, tm
     assert row["best_site"] == "TRUE"
     assert (row["start"], row["end"]) == (str(reference.plus), str(reference.plus + 20))
     assert result.metadata["parameters"]["tolerate_5p"] == 1
+
+
+def _log(outdir):
+    """The run's own log: warnings go there, not to the terminal."""
+    return (outdir / "logs" / "guide_alignment.log").read_text()
+
+
+def test_a_substituted_5p_guide_is_named_in_a_warning_when_it_is_not_tolerated(
+    reference, tmp_path
+):
+    """`no_site` hides a substituted G, so the run says the question is open."""
+    guides = pd.DataFrame([("sub", SUBSTITUTED_A)])
+
+    run(guides, reference.path, tmp_path / "out")
+
+    log = _log(tmp_path / "out")
+    assert "1 of 1 no_site entries" in log
+    assert "'sub'" in log
+    assert "--tolerate-5p 1" in log
+    assert "3'-most 19 bases" in log
+
+
+def test_the_warning_is_silent_once_the_base_is_tolerated(reference, tmp_path):
+    guides = pd.DataFrame([("sub", SUBSTITUTED_A)])
+
+    run(guides, reference.path, tmp_path / "out", tolerate_5p=1)
+
+    assert "--tolerate-5p 1" not in _log(tmp_path / "out")
+
+
+def test_a_no_site_guide_with_a_base_5prime_of_the_spacer_is_not_named(
+    reference, tmp_path
+):
+    """A 21-mer's leading G is already stripped, so it is not the explanation."""
+    guides = pd.DataFrame([("added", "G" + SUBSTITUTED_A)])
+
+    result = run(guides, reference.path, tmp_path / "out")
+
+    assert result.metadata["classes"]["no_site"] == 1
+    assert "--tolerate-5p 1" not in _log(tmp_path / "out")
