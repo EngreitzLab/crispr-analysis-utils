@@ -56,23 +56,13 @@ annotation.merge(alignment, on=["guide_id", "chr", "start", "end", "strand"])
 ### What is measured from where
 
 Overlaps are decided on the **protospacer**, so a guide reaching into an exon
-counts as exonic. Distances and the CDS position are measured from the **cut
-site**, which is where the break falls. Every interval test ignores strand: a
-guide on one strand targets a gene on either.
+counts as exonic. Distances are measured from the protospacer midpoint,
+or from `target_site` with `--distance-from target_site`; the CDS position
+is always measured from `target_site`, where Cas9 cuts. Every interval test
+ignores strand: a guide on one strand targets a gene on either.
 
 ## `run_metadata/guide_annotation_<timestamp>.json`
 
 The parameters, the input checksums, the store's own provenance, the counts
 and the timings. Nothing per-guide lives here.
 <!-- --8<-- [end:tables] -->
-
-## Reading a result
-
-- **A `no_pam` or unmapped guide is simply absent.** Nothing can be said
-  about where a guide falls if it does not map, so those rows are dropped
-  rather than carried with empty columns.
-- **`intergenic` is the right answer for an enhancer-targeting library.** A
-  tiling screen puts most of its guides between genes on purpose.
-- **`max_polyt_run` of 4 or more is a sequence warning, not an annotation.**
-  A run of four T terminates Pol III, so the guide expresses poorly from a U6
-  promoter however good its target is.
