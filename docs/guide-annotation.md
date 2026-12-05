@@ -97,10 +97,10 @@ stay singular, because the nearest is one.
 ## What is measured from where
 
 Overlaps are decided on the **protospacer**, so a guide reaching into an exon
-counts as exonic. Distances and the CDS position are measured from the
-**target
-site**. Every interval test ignores strand: a guide on one strand targets a
-gene on either.
+counts as exonic. Distances are measured from the protospacer midpoint,
+or from `target_site` with `--distance-from target_site`; the CDS position
+is always measured from `target_site`, where Cas9 cuts. Every interval test
+ignores strand: a guide on one strand targets a gene on either.
 
 ## Outputs
 

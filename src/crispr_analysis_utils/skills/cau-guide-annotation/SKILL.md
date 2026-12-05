@@ -3,13 +3,11 @@ name: cau-guide-annotation
 description: >-
   Annotate aligned CRISPR guides against genes with crispr-analysis-utils (the
   `cau guide-annotation` command, or `crispr_analysis_utils.guide_annotation`).
-  Use after `cau guide-alignment` when a user wants to know what each guide
-  hits: genic or intergenic, exon or intron, whether it falls in a promoter
-  and whose, which gene
-  and transcript, how far it is from the nearest protein-coding TSS, whether it
-  reads sense or antisense, where in the CDS it cuts, its GC content and its
-  poly-T run. Also for building the GENCODE annotation store, for choosing a
-  promoter file, and for reading guide_gene_annotation.tsv or the columns file beside it.
+  Use after `cau guide-alignment` when a user wants to know where in a gene
+  each guide falls: exon or intron, promoter, CDS position, distance to a TSS.
+  Also for building the GENCODE annotation store, for choosing a promoter
+  file, and for reading guide_gene_annotation.tsv or the columns file beside
+  it.
 ---
 
 # Gene annotation (`cau guide-annotation`)
@@ -28,24 +26,32 @@ cau guide-annotation run \
     --outdir results/
 ```
 
-Building the store reads the whole GTF and takes about a minute. A run reads
-the store in about a second, and a 43,000-site library annotates in another.
+Build the store once per release and reuse it: building reads the whole GTF
+and takes about a minute, while a run loads the store in about a second and
+annotates a 43,000-site library in another.
 
 ## Ask before running
 
-- **Which GENCODE?** The default is protein-coding v43. Ask which release the
+Settle all four with the user, then run. A store or table built on the
+wrong answer has to be rebuilt.
+
+- **Which GENCODE release?** These examples use v43. Ask which release the
   rest of the analysis uses: a guide's gene and exon call changes between
   releases, so mixing them silently disagrees.
-- **A full annotation GTF, not a genes-only one.** The store needs
-  `transcript` and `exon` rows. A genes-only GTF gives gene and intergenic
-  calls and nothing else, and `build-db` refuses it.
-- **Which promoter file?** Ask for the lab's TSS BED. A file with one site
-  per gene loses alternative promoters. Without `--promoters`, the start of
-  every transcript in the store is used instead, which is a defensible
-  default but not the same file the rest of the lab uses.
+- **Is the GTF a full annotation?** The store needs `transcript` and `exon`
+  rows. `build-db` refuses a genes-only GTF, which cannot say exon, intron or
+  transcript.
+- **Which promoter file?** Ask whether to pass the lab's TSS BED or leave
+  `--promoters` out. Without it, the store supplies the start of every
+  transcript, and `promoter_enst` names each one. A BED fills
+  `promoter_enst` only from an eighth column, so a six-column file like the
+  one above leaves it empty, and a file with one site per gene misses
+  alternative promoters. The lab's file is the one that agrees with the rest
+  of the lab's analysis.
 - **Which gene types?** `--gene-types` defaults to `protein_coding`, so a
-  guide in a lncRNA comes back `intergenic`. Say so rather than let it
-  surprise someone.
+  guide in a lncRNA comes back `intergenic`. Ask whether other types belong
+  in the store; the option takes a comma-separated list, such as
+  `protein_coding,lncRNA`.
 
 ## Options
 
@@ -60,29 +66,25 @@ the store in about a second, and a 43,000-site library annotates in another.
 
 `--outdir` gets `annotations/`, `run_metadata/` and `logs/`. The results are
 one table, `guide_gene_annotation.tsv`, and the
-`guide_gene_annotation_columns.yaml` that
-describes it, generated from the same definitions. See
-[`references/outputs.md`](references/outputs.md) for the columns in full.
+`guide_gene_annotation_columns.yaml` that describes it. Before joining the
+table to the alignment or explaining a column, read
+[`references/outputs.md`](references/outputs.md): it holds every column and
+the join.
 
-Seven things trip people up:
+Check each of these before reporting a result:
 
-- **One row per site per gene.** A site in two overlapping genes gets two
-  rows, so the row count is not the site count. Only the sites the guide's
-  class counts are annotated (`best_site` in the alignment table, or
-  `pam_matches` in one written before it), so a multi-mapper appears once per
-  such site.
+- **Rows are sites times genes, not guides.** A site in two overlapping genes
+  gets two rows, and a multi-mapper appears once per site its class counts.
+  A `no_site` guide has no such site and is absent from the table.
 - **`location`, `feature` and `promoter` are three axes, not one.**
   `location` is `genic` or `intergenic`, `feature` is `exon` or `intron`
   inside the reference transcript, and `promoter` is independent of both: a
   cut 300 bp into exon 1 is genic, exonic and in a promoter at once.
-- **The table keys back to the alignment table** on `guide_id` plus the four
-  site columns. The alias, accession and spacer are not repeated. A guide
-  with two sites needs all five columns to join unambiguously.
-- **`intergenic` means "not in a protein-coding gene"**, not "in no gene at
-  all", whenever `--gene-types` is left at its default. A protospacer inside
-  a lncRNA is `intergenic` with `other_gene_types` naming the type and
-  `other_genes` its id, so the overlap is visible without deciding where the
-  guide sits.
+- **`intergenic` means "in no gene of the store's types".** With
+  `--gene-types` at its default, a protospacer inside a lncRNA is
+  `intergenic`, with `other_gene_types` naming the type and `other_genes` its
+  id. For an enhancer-targeting library, mostly `intergenic` is the expected
+  answer: a tiling screen puts its guides between genes on purpose.
 - **Distances are measured from the protospacer midpoint**, not from
   `target_site`. A dCas9 occupies the whole protospacer rather than acting at
   one base, so its centre is the honest reference; `--distance-from
@@ -92,10 +94,13 @@ Seven things trip people up:
   one.** Both are flagged `promoter` and both name their transcripts, so the
   flag alone cannot separate them; the distance from the gene's annotated 5'
   end can.
-- **A gene has as many promoters as transcript starts.** `promoter_enst`,
-  `promoter_ensg` and `promoter_gene` name every transcript whose window the
-  protospacer overlaps, semicolon-separated. `nearest_tss_*` stays singular,
-  because the nearest is one.
+- **`promoter_*` columns are plural, `nearest_tss_*` singular.** A gene has
+  as many promoters as transcript starts, so `promoter_enst`,
+  `promoter_ensg` and `promoter_gene` list every transcript whose window the
+  protospacer overlaps; the nearest TSS is one.
+- **A `max_polyt_run` of 4 or more is a sequence warning.** A run of four T
+  terminates Pol III, so the guide expresses poorly from a U6 promoter
+  however good its target is.
 
 ## The reference transcript
 
@@ -110,5 +115,11 @@ is someone else's exon is still visible.
 **Off-target annotation.** Every site in the table is an exact match the
 alignment found. Where else a guide might cut is a different question.
 
-**Non-coding genes, enhancers and blacklists.** The store holds what
-`--gene-types` kept.
+**Screen elements.** Which enhancer or element of a screen a guide tests,
+and which guides are controls, is `cau-element-mapping`.
+
+**Calls from other gene types.** Only genes of the `--gene-types` the store
+kept decide `location` and `feature`; any other gene type is reported only in
+`other_gene_types` and `other_genes`.
+
+**Blacklists.** No column flags a site in a blacklisted region.
