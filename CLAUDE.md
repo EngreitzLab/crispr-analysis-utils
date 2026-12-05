@@ -56,6 +56,11 @@ per platform serves every supported Python rather than one per version.
                              Perturb-seq pipeline.
     - `pairs.py`          -- the discovery and positive-control pairs an
                              inference tests, from that table.
+    - `mudata_builder.py` -- a gene and a guide count matrix assembled into
+                             one MuData. Assembly only: nothing is derived,
+                             dropped or called.
+    - `qc.py`             -- quality-control figures, each written as a PDF,
+                             the numbers behind it and a caption.
     - `inference_input.py` -- QC'd channels with guide calls, joined into the
                              object an inference reads, pairs attached.
     - `_files.py`         -- checksums, gzip sniffing, atomic JSON, and
@@ -74,6 +79,9 @@ per platform serves every supported Python rather than one per version.
                              `install_skills.py`). Infrastructure: no skill.
     - `skills/<name>/`    -- one skill per analysis module: `SKILL.md`, plus
                              `references/` for detail. Data, not packages.
+                             `cau-workflow` is the one skill with no
+                             module: it orders the others, from designed
+                             spacers to an IGVF submission.
     - `agents/`           -- subagents, each preloading the skill of the
                              module it runs. Empty: no module's use is long
                              enough to need one.
@@ -177,7 +185,8 @@ and narrowing it would buy nothing.
 - **Every analysis module has a skill**, `skills/cau-<module>/SKILL.md`. An
   analysis module is any module of the package except those starting with `_`
   and the infrastructure listed in `tests/test_skills.py`
-  (`INFRASTRUCTURE = ("cli",)`).
+  (`INFRASTRUCTURE = ("cli",)`). A skill may also cover no module, as
+  `cau-workflow` does, by mapping to an empty tuple in `COVERAGE`.
 - **An agent is optional.** Add one when using a module means a long
   multi-step job whose intermediate output would flood the conversation (run a
   pipeline, read its logs, summarize). It gets its own name, such as
