@@ -85,6 +85,29 @@ protein-coding gene", not "in no gene at all". A protospacer inside a lncRNA
 is `intergenic`, and `other_gene_types` and `other_genes` name what it
 overlaps, so the ambiguity is on the row without it deciding the call.
 
+## Non-coding genes
+
+Protein-coding genes are the primary annotation. The lncRNAs get a second
+pass of their own: a store built for them, and a run into its own folder.
+
+```bash
+cau guide-annotation build-db gencode.v43.annotation.gtf.gz \
+    --gene-types lncRNA \
+    --out gencode.v43.lncRNA.parquet
+
+cau guide-annotation run \
+    --alignment results/alignments/guide_genome_annotation.tsv \
+    --store gencode.v43.lncRNA.parquet \
+    --outdir results/noncoding/
+```
+
+The second table has the same columns and the same five-column key, with the
+roles swapped: `location`, `feature` and the promoter columns describe
+lncRNAs, and a protein-coding gene is what `other_gene_types` names. A lncRNA
+has no CDS, so the CDS columns are empty and `region` reads `UTR` for every
+exonic row. Leave `--promoters` out of this run, so the TSS set is the
+lncRNA transcript starts rather than a protein-coding TSS file.
+
 ## Every transcript has a promoter
 
 A gene has as many promoters as it has distinct transcript starts, and a

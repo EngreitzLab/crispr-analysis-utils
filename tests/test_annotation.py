@@ -446,6 +446,27 @@ def test_a_lncrna_overlap_is_reported_without_making_the_row_genic(annotated):
     assert row["other_genes"] == "ENSG00000000004"
 
 
+def test_a_lncrna_store_gives_the_non_coding_pass(tmp_path):
+    # The non-coding annotation is a second run against a lncRNA store, so the
+    # roles swap: DDD is annotated in full, and AAA is the other gene type.
+    gtf = write_gtf(tmp_path / "test.gtf")
+    store = build_store(gtf, tmp_path / "lnc.parquet", gene_types=("lncRNA",))
+    annotated = annotate_sites(
+        sites_frame(*SITES),
+        store,
+        promoters_from_store(store),
+        promoter_window=WINDOW,
+    )
+    row = one(annotated, "in_a_lncrna")
+    assert (row["location"], row["feature"], row["region"]) == ("genic", "exon", "UTR")
+    assert (row["ensg"], row["enst"]) == ("ENSG00000000004", "ENST00000000041")
+    assert pd.isna(row["cds_position"])
+    assert row["other_gene_types"] == ""
+    row = one(annotated, "exon_plus")
+    assert (row["location"], row["promoter"]) == ("intergenic", False)
+    assert row["other_gene_types"] == "protein_coding"
+
+
 def test_a_row_over_no_other_gene_type_leaves_those_columns_empty(annotated):
     row = one(annotated, "exon_plus")
     assert (row["other_gene_types"], row["other_genes"]) == ("", "")
