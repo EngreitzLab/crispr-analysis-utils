@@ -6,7 +6,7 @@ description: >-
   Use after `cau guide-alignment` when a user wants to know where in a gene
   each guide falls: exon or intron, promoter, CDS position, distance to a TSS.
   Also for building the GENCODE annotation store, for choosing a promoter
-  file, and for reading guide_gene_annotation.tsv or the columns file beside
+  file, for a second pass over lncRNAs, and for reading guide_gene_annotation.tsv or the columns file beside
   it.
 ---
 
@@ -48,10 +48,11 @@ wrong answer has to be rebuilt.
   one above leaves it empty, and a file with one site per gene misses
   alternative promoters. The lab's file is the one that agrees with the rest
   of the lab's analysis.
-- **Which gene types?** `--gene-types` defaults to `protein_coding`, so a
-  guide in a lncRNA comes back `intergenic`. Ask whether other types belong
-  in the store; the option takes a comma-separated list, such as
-  `protein_coding,lncRNA`.
+- **Is a non-coding annotation wanted too?** `--gene-types` defaults to
+  `protein_coding`, the primary annotation, so a guide in a lncRNA comes
+  back `intergenic`. If the user wants the lncRNAs annotated, that is a
+  second pass ([Non-coding genes](#non-coding-genes)), not a wider
+  `--gene-types` on the first.
 
 ## Options
 
@@ -101,6 +102,30 @@ Check each of these before reporting a result:
 - **A `max_polyt_run` of 4 or more is a sequence warning.** A run of four T
   terminates Pol III, so the guide expresses poorly from a U6 promoter
   however good its target is.
+
+## Non-coding genes
+
+Protein-coding genes are the primary annotation. The lncRNAs get a second
+pass: a store built with `--gene-types lncRNA`, and a run into its own
+folder.
+
+```bash
+cau guide-annotation build-db gencode.v43.annotation.gtf.gz \
+    --gene-types lncRNA \
+    --out gencode.v43.lncRNA.parquet
+
+cau guide-annotation run \
+    --alignment results/alignments/guide_genome_annotation.tsv \
+    --store gencode.v43.lncRNA.parquet \
+    --outdir results/noncoding/
+```
+
+Leave `--promoters` out of this run, so the TSS set is the lncRNA
+transcript starts rather than a protein-coding TSS file. The table has the
+same columns and key, with the roles swapped: `location`, `feature` and the
+promoter columns describe lncRNAs, and `other_gene_types` names a
+protein-coding overlap. The CDS columns are empty, and `region` reads `UTR`
+for every exonic row, since a lncRNA has no CDS.
 
 ## The reference transcript
 
