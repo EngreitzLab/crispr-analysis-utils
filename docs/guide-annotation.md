@@ -103,9 +103,9 @@ cau guide-annotation run \
 
 The second table has the same columns and the same five-column key, with the
 roles swapped: `location`, `feature` and the promoter columns describe
-lncRNAs, and a protein-coding gene is what `other_gene_types` names. A lncRNA
-has no CDS, so the CDS columns are empty and `region` reads `UTR` for every
-exonic row. Leave `--promoters` out of this run, so the TSS set is the
+lncRNAs, and a protein-coding gene is what `other_gene_types` names. GENCODE
+gives a lncRNA neither CDS nor UTR rows, so the CDS columns and `region` are
+empty. Leave `--promoters` out of this run, so the TSS set is the
 lncRNA transcript starts rather than a protein-coding TSS file.
 
 ## Every transcript has a promoter

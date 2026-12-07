@@ -458,7 +458,8 @@ def test_a_lncrna_store_gives_the_non_coding_pass(tmp_path):
         promoter_window=WINDOW,
     )
     row = one(annotated, "in_a_lncrna")
-    assert (row["location"], row["feature"], row["region"]) == ("genic", "exon", "UTR")
+    # Neither CDS nor UTR: the GTF has neither row for a lncRNA.
+    assert (row["location"], row["feature"], row["region"]) == ("genic", "exon", "")
     assert (row["ensg"], row["enst"]) == ("ENSG00000000004", "ENST00000000041")
     assert pd.isna(row["cds_position"])
     assert row["other_gene_types"] == ""

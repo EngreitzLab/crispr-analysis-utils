@@ -159,8 +159,9 @@ GENES = (
                 "span": (7000, 8000),
                 "tags": ("basic",),
                 "exons": ((7000, 8000),),
+                # GENCODE gives a lncRNA exons and neither CDS nor UTR rows.
                 "cds": (),
-                "utr": ((7000, 8000),),
+                "utr": (),
             },
         ),
     },
