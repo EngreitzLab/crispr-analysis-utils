@@ -161,9 +161,12 @@ def annotate_sites(
     pairs = pairs.merge(
         _cds_position(targets, store, pr), on=["_row", "ensg"], how="left"
     )
-    pairs = pairs.merge(
-        _cds_overlaps(spacers, store, pr), on=["_row", "ensg"], how="left"
-    )
+    for feature in (CDS, UTR):
+        pairs = pairs.merge(
+            _reference_overlaps(spacers, store, pr, feature),
+            on=["_row", "ensg"],
+            how="left",
+        )
 
     # Two axes, not one. Whether a gene is there at all, and where inside it:
     # a guide can be genic and in a promoter and in an exon at once, which a
@@ -175,10 +178,13 @@ def annotate_sites(
         np.where(pairs["enst"].notna(), EXON, INTRON),
     )
     # On the protospacer, as `feature` is: a cut site past the exon's edge
-    # would otherwise call a coding exon UTR.
+    # would otherwise miss a coding exon's CDS. Both come from the GTF's own
+    # rows, so an exon with neither, as in a lncRNA, is left empty.
+    in_cds = pairs.pop(f"_in_{CDS}").eq(True)
+    in_utr = pairs.pop(f"_in_{UTR}").eq(True)
     pairs["region"] = np.where(
         pairs["feature"] == EXON,
-        np.where(pairs.pop("_in_cds").eq(True), CDS, UTR),
+        np.where(in_cds, CDS, np.where(in_utr, UTR, "")),
         "",
     )
     pairs["exonic_any_transcript"] = pairs["exonic_any_transcript"].fillna(False)
@@ -350,23 +356,25 @@ def _exon_calls(spacers, store: Store, pr) -> pd.DataFrame:
     return best.merge(anywhere, on=["_row", "ensg"], how="outer")
 
 
-def _cds_overlaps(spacers, store: Store, pr) -> pd.DataFrame:
-    """Per site and gene: whether the protospacer overlaps the reference CDS."""
-    blocks = store.rows("CDS", reference_only=True)
+def _reference_overlaps(spacers, store: Store, pr, feature: str) -> pd.DataFrame:
+    """Per site and gene: whether the protospacer overlaps a `feature` row
+    (CDS or UTR) of the reference transcript."""
+    flag = f"_in_{feature}"
+    blocks = store.rows(feature, reference_only=True)
     columns = ["Chromosome", "Start", "End", "Strand", "ensg"]
     if blocks.empty:
-        return pd.DataFrame(columns=["_row", "ensg", "_in_cds"])
+        return pd.DataFrame(columns=["_row", "ensg", flag])
     hits = pd.DataFrame(
         spacers.join_overlaps(
             pr.PyRanges(blocks[columns].reset_index(drop=True)),
             join_type="inner",
             strand_behavior=_IGNORE,
-            suffix="_cds",
+            suffix="_feature",
         )
     )
     if hits.empty:
-        return pd.DataFrame(columns=["_row", "ensg", "_in_cds"])
-    return hits[["_row", "ensg"]].drop_duplicates().assign(_in_cds=True)
+        return pd.DataFrame(columns=["_row", "ensg", flag])
+    return hits[["_row", "ensg"]].drop_duplicates().assign(**{flag: True})
 
 
 def _cds_position(targets, store: Store, pr) -> pd.DataFrame:

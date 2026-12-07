@@ -124,8 +124,8 @@ Leave `--promoters` out of this run, so the TSS set is the lncRNA
 transcript starts rather than a protein-coding TSS file. The table has the
 same columns and key, with the roles swapped: `location`, `feature` and the
 promoter columns describe lncRNAs, and `other_gene_types` names a
-protein-coding overlap. The CDS columns are empty, and `region` reads `UTR`
-for every exonic row, since a lncRNA has no CDS.
+protein-coding overlap. GENCODE gives a lncRNA neither CDS nor UTR rows, so
+the CDS columns and `region` are empty.
 
 ## The reference transcript
 

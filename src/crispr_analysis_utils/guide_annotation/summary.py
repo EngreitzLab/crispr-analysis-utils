@@ -64,9 +64,9 @@ COLUMNS = {
         " called intron is another transcript's exon."
     ),
     "region": (
-        "CDS or UTR for an exonic row: CDS when the protospacer overlaps the"
-        " reference transcript's coding sequence. Where the cut falls is"
-        " cds_position."
+        "For an exonic row, what the GTF says the protospacer overlaps in the"
+        " reference transcript: CDS, else UTR, else empty, as in a lncRNA,"
+        " which has neither row. Where the cut falls is cds_position."
     ),
     "exon_number": "Which exon of the reference transcript, counting from its 5' end.",
     "cds_position": (
